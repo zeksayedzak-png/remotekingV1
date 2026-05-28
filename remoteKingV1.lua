@@ -1,168 +1,218 @@
---[[
-    SOVEREIGN REMOTE AUDITOR V11 - ULTIMATE MOBILE EDITION
-    OPTIMIZED FOR: DELTA EXECUTOR
-    LOCATION: CORE GUI (ANTI-DELETE)
-]]--
+-- ===================================================
+-- 🛠 MOZER DEVELOPER DEBUGGER (MAP DEV VER)
+-- 🎯 مخصص لتطوير وتصحيح ريموتات الماب الخاص بك
+-- ===================================================
 
-local game = game
 local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
-local LogService = game:GetService("LogService")
+local HttpService = game:GetService("HttpService") -- لتحويل الجداول لنصوص
+local plr = Players.LocalPlayer
 
--- منع التكرار
-if CoreGui:FindFirstChild("SovereignRemoteV11") then
-    CoreGui.SovereignRemoteV11:Destroy()
+-- تنظيف النسخ القديمة
+if plr.PlayerGui:FindFirstChild("MozerDevDebug") then
+    plr.PlayerGui.MozerDevDebug:Destroy()
 end
 
-local isLogging = false
-local loggedData = {}
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MozerDevDebug"
+ScreenGui.Parent = plr:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
 
--- ==================== بناء الواجهة (UI) ====================
-local sg = Instance.new("ScreenGui")
-sg.Name = "SovereignRemoteV11"
-sg.Parent = CoreGui
-sg.ResetOnSpawn = false
-
-local main = Instance.new("Frame")
-main.Name = "MainFrame"
-main.Size = UDim2.new(0, 320, 0, 380)
-main.Position = UDim2.new(0.5, -160, 0.3, 0)
-main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-main.BorderSizePixel = 0
-main.Active = true
-main.Draggable = true -- يعمل على دلتا
-main.Parent = sg
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
-
-local title = Instance.new("TextLabel")
-title.Text = "📡 REMOTE AUDITOR V11"
-title.Size = UDim2.new(1, 0, 0, 35)
-title.TextColor3 = Color3.fromRGB(0, 255, 150)
-title.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-title.Font = Enum.Font.Code
-title.TextSize = 14
-title.Parent = main
-Instance.new("UICorner", title)
-
-local container = Instance.new("ScrollingFrame")
-container.Size = UDim2.new(0.92, 0, 0.45, 0)
-container.Position = UDim2.new(0.04, 0, 0.12, 0)
-container.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-container.CanvasSize = UDim2.new(0, 0, 0, 0)
-container.ScrollBarThickness = 2
-container.Parent = main
-local layout = Instance.new("UIListLayout", container)
-layout.Padding = UDim.new(0, 3)
-
--- دالة إضافة السجلات
-local function addLog(text)
-    local box = Instance.new("TextBox")
-    box.Text = text
-    box.Size = UDim2.new(1, 0, 0, 25)
-    box.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-    box.TextColor3 = Color3.fromRGB(255, 255, 255)
-    box.TextSize = 10
-    box.Font = Enum.Font.Code
-    box.ClearTextOnFocus = false
-    box.ReadOnly = true
-    box.TextXAlignment = Enum.TextXAlignment.Left
-    box.Parent = container
-    
-    table.insert(loggedData, text)
-    container.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y)
-    container.CanvasPosition = Vector2.new(0, layout.AbsoluteContentSize.Y)
+-- ===================================================
+-- وظائف مساعدة (تحويل البيانات لنصوص قابلة للقراءة)
+-- ===================================================
+local function ParseArgs(...)
+    local args = {...}
+    local str = ""
+    for i, v in pairs(args) do
+        local val = tostring(v)
+        if type(v) == "table" then
+            pcall(function() val = HttpService:JSONEncode(v) end)
+        end
+        str = str .. "[" .. i .. "]: " .. val .. "  "
+    end
+    return str ~= "" and str or "No Arguments"
 end
 
--- ==================== الأزرار ====================
-
-local function createBtn(text, pos, color)
-    local btn = Instance.new("TextButton")
-    btn.Text = text
-    btn.Size = UDim2.new(0.44, 0, 0.1, 0)
-    btn.Position = pos
-    btn.BackgroundColor3 = color
-    btn.TextColor3 = Color3.white
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 12
-    btn.Parent = main
-    Instance.new("UICorner", btn)
-    return btn
+-- ===================================================
+-- نظام السحب (جوال/كمبيوتر)
+-- ===================================================
+local function MakeDraggable(frame)
+    local dragStart, startPos, dragging
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true; dragStart = input.Position; startPos = frame.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
 end
 
-local startBtn = createBtn("START", UDim2.new(0.04, 0, 0.6, 0), Color3.fromRGB(0, 150, 0))
-local stopBtn = createBtn("STOP", UDim2.new(0.52, 0, 0.6, 0), Color3.fromRGB(150, 0, 0))
-local copyBtn = createBtn("COPY ALL", UDim2.new(0.04, 0, 0.72, 0), Color3.fromRGB(0, 100, 200))
-local clearBtn = createBtn("CLEAR", UDim2.new(0.52, 0, 0.72, 0), Color3.fromRGB(40, 40, 40))
+-- ===================================================
+-- الواجهة (تصميم احترافي للمطورين)
+-- ===================================================
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 380, 0, 300)
+MainFrame.Position = UDim2.new(0.5, -190, 0.2, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame)
 
-local status = Instance.new("TextLabel")
-status.Text = "STATUS: IDLE"
-status.Size = UDim2.new(1, 0, 0.1, 0)
-status.Position = UDim2.new(0, 0, 0.85, 0)
-status.TextColor3 = Color3.fromRGB(150, 150, 150)
-status.BackgroundTransparency = 1
-status.TextSize = 12
-status.Parent = main
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1, 0, 0, 35)
+TitleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+TitleBar.Parent = MainFrame
+Instance.new("UICorner", TitleBar)
 
--- ==================== المحرك (Logging Logic) ====================
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -100, 1, 0)
+Title.Position = UDim2.new(0, 12, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "MOZER DEV-DEBUGGER 🛠"
+Title.TextColor3 = Color3.fromRGB(0, 180, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 13
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TitleBar
 
-local function formatArg(v)
-    if typeof(v) == "string" then return '"'..v..'"' end
-    if typeof(v) == "Instance" then return v:GetFullName() end
-    if typeof(v) == "Vector3" then return "Vector3.new("..math.floor(v.X)..","..math.floor(v.Y)..","..math.floor(v.Z)..")" end
-    if typeof(v) == "table" then return "table/data" end
-    return tostring(v)
+local ClearBtn = Instance.new("TextButton")
+ClearBtn.Size = UDim2.new(0, 60, 0, 25)
+ClearBtn.Position = UDim2.new(1, -105, 0, 5)
+ClearBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+ClearBtn.Text = "Clear Log"
+ClearBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ClearBtn.Font = Enum.Font.GothamBold
+ClearBtn.TextSize = 10
+ClearBtn.Parent = TitleBar
+Instance.new("UICorner", ClearBtn)
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(1, -10, 1, -45)
+Scroll.Position = UDim2.new(0, 5, 0, 40)
+Scroll.BackgroundTransparency = 1
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+Scroll.ScrollBarThickness = 4
+Scroll.Parent = MainFrame
+
+local List = Instance.new("UIListLayout")
+List.Padding = UDim.new(0, 6)
+List.Parent = Scroll
+
+-- ===================================================
+-- وظيفة تسجيل الأحداث (Logging)
+-- ===================================================
+local function LogEvent(remote, argsText)
+    local Item = Instance.new("Frame")
+    Item.Size = UDim2.new(1, -8, 0, 80)
+    Item.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+    Item.Parent = Scroll
+    Instance.new("UICorner", Item)
+
+    local PathLabel = Instance.new("TextLabel")
+    PathLabel.Size = UDim2.new(1, -10, 0, 20)
+    PathLabel.Position = UDim2.new(0, 5, 0, 5)
+    PathLabel.BackgroundTransparency = 1
+    PathLabel.Text = "📡 Remote: " .. remote.Name
+    PathLabel.TextColor3 = Color3.fromRGB(0, 255, 150)
+    PathLabel.Font = Enum.Font.GothamBold
+    PathLabel.TextSize = 11
+    PathLabel.TextXAlignment = Enum.TextXAlignment.Left
+    PathLabel.Parent = Item
+
+    local ArgsLabel = Instance.new("TextLabel")
+    ArgsLabel.Size = UDim2.new(1, -10, 0, 45)
+    ArgsLabel.Position = UDim2.new(0, 5, 0, 25)
+    ArgsLabel.BackgroundTransparency = 1
+    ArgsLabel.Text = "📝 Data: " .. argsText
+    ArgsLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+    ArgsLabel.TextSize = 10
+    ArgsLabel.TextWrapped = true
+    ArgsLabel.TextXAlignment = Enum.TextXAlignment.Left
+    ArgsLabel.TextYAlignment = Enum.TextYAlignment.Top
+    ArgsLabel.Parent = Item
+
+    local CopyBtn = Instance.new("TextButton")
+    CopyBtn.Size = UDim2.new(0, 60, 0, 20)
+    CopyBtn.Position = UDim2.new(1, -65, 1, -25)
+    CopyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    CopyBtn.Text = "Copy Path"
+    CopyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    CopyBtn.TextSize = 9
+    CopyBtn.Parent = Item
+    Instance.new("UICorner", CopyBtn)
+
+    CopyBtn.MouseButton1Click:Connect(function()
+        setclipboard(remote:GetFullName())
+        CopyBtn.Text = "Saved!"
+        task.wait(1)
+        CopyBtn.Text = "Copy Path"
+    end)
+
+    Scroll.CanvasSize = UDim2.new(0, 0, 0, List.AbsoluteContentSize.Y + 10)
+    Scroll.CanvasPosition = Vector2.new(0, List.AbsoluteContentSize.Y) -- سحب تلقائي للأسفل
 end
 
--- Hooking using hookmetamethod (Stronger & Faster)
+-- ===================================================
+-- مراقبة السيرفر (The Hook)
+-- ===================================================
 local oldNamecall
 oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
     local method = getnamecallmethod()
     local args = {...}
     
-    if isLogging and (method == "FireServer" or method == "InvokeServer") then
-        local argTable = {}
-        for i, v in pairs(args) do table.insert(argTable, formatArg(v)) end
-        
-        local logString = string.format("game.%s:%s(%s)", self:GetFullName(), method, table.concat(argTable, ", "))
-        
-        -- تجاهل بعض الريموتات المزعجة (اختياري)
-        if not string.find(logString, "Sound") and not string.find(logString, "Chat") then
-            task.spawn(function() addLog(logString) end)
-        end
+    if method == "FireServer" or method == "InvokeServer" then
+        LogEvent(self, ParseArgs(...))
     end
+    
     return oldNamecall(self, ...)
 end)
 
--- ==================== برمجة الأزرار ====================
-
-startBtn.MouseButton1Click:Connect(function()
-    isLogging = true
-    status.Text = "STATUS: LOGGING..."
-    status.TextColor3 = Color3.fromRGB(0, 255, 0)
-end)
-
-stopBtn.MouseButton1Click:Connect(function()
-    isLogging = false
-    status.Text = "STATUS: STOPPED"
-    status.TextColor3 = Color3.fromRGB(255, 0, 0)
-end)
-
-clearBtn.MouseButton1Click:Connect(function()
-    for _, v in pairs(container:GetChildren()) do
-        if v:IsA("TextBox") then v:Destroy() end
+-- ===================================================
+-- أزرار التحكم
+-- ===================================================
+ClearBtn.MouseButton1Click:Connect(function()
+    for _, v in pairs(Scroll:GetChildren()) do
+        if v:IsA("Frame") then v:Destroy() end
     end
-    loggedData = {}
-    container.CanvasSize = UDim2.new(0, 0, 0, 0)
+    Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 end)
 
-copyBtn.MouseButton1Click:Connect(function()
-    if setclipboard then
-        setclipboard(table.concat(loggedData, "\n"))
-        copyBtn.Text = "COPIED!"
-        task.wait(1)
-        copyBtn.Text = "COPY ALL"
-    end
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 2)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Parent = TitleBar
+
+local Mini = Instance.new("TextButton")
+Mini.Size = UDim2.new(0, 50, 0, 50)
+Mini.Position = UDim2.new(0, 10, 0.4, 0)
+Mini.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+Mini.Text = "🛠"
+Mini.TextSize = 25
+Mini.Visible = false
+Mini.Parent = ScreenGui
+Instance.new("UICorner", Mini).CornerRadius = UDim.new(0, 25)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false; Mini.Visible = true
+end)
+Mini.MouseButton1Click:Connect(function()
+    MainFrame.Visible = true; Mini.Visible = false
 end)
 
-print("Sovereign V11 Loaded Successfully")
+MakeDraggable(MainFrame)
+MakeDraggable(Mini)
+
+print("🛠 Mozer Developer Monitor Active - Ready for debugging map remotes!")
